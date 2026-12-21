@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Pesca de precisão</title>
+<meta name="claude:search" content="Jogo de pesca em realidade aumentada para celular: o jogador mira movendo o aparelho (giroscópio) e arremessa a isca num alvo flutuando na água. Pontua pela precisão, em cinco arremessos por rodada, e mostra o peixe fisgado. Visual de lago ao entardecer com boia vermelha e branca; no computador, arrasta-se para mirar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#032c3d;--sea:#05506b;--foam:#f4fbfd;--buoy:#ff4b1f;--leaf:#1e4b3a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--deep);color:var(--foam);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+video,canvas{position:fixed;inset:0;width:100%;height:100%}
+video{object-fit:cover;display:none}
+canvas{cursor:grab}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;pointer-events:none;font-family:'Baloo 2',sans-serif}
+.pill{background:rgba(3,44,61,.75);border-radius:14px;padding:6px 14px;line-height:1.1}
+.pill small{display:block;font:700 13px Nunito,sans-serif;opacity:.85}
+.pill b{font-size:24px;font-weight:800}
+#center{pointer-events:auto;border:0;color:var(--foam);font:700 14px Nunito,sans-serif;min-height:44px}
+#cast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);width:100px;height:100px;border-radius:50%;border:5px solid var(--foam);background:var(--buoy);color:#fff;font:800 16px/1.05 'Baloo 2',sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);touch-action:none}
+#cast.on{background:#c7340f;transform:translateX(-50%) scale(.93)}
+#cast:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#hint{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);text-align:center;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none;max-width:420px;margin:auto}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:min(340px,calc(100% - 32px));background:var(--foam);color:var(--deep);border-radius:20px;padding:16px 18px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4);pointer-events:none}
+#toast h2{margin:0;font:800 30px/1.05 'Baloo 2',sans-serif}
+#toast p{margin:4px 0 0;font-weight:700}
+#toast svg{width:120px;height:56px;display:block;margin:6px auto 0}
+.screen{position:fixed;inset:0;display:grid;place-items:end center;padding:24px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:linear-gradient(180deg,rgba(3,44,61,0) 30%,rgba(3,44,61,.94) 72%)}
+.card{width:min(420px,100%);text-align:center}
+.brand{font-weight:800;font-size:15px;opacity:.9;margin:0}
+h1{font:800 clamp(42px,12vw,56px)/1.02 'Baloo 2',sans-serif;margin:4px 0 10px}
+.card p{margin:0 0 14px}
+.big{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--buoy);color:#fff;font:800 22px 'Baloo 2',sans-serif;box-shadow:0 6px 0 #a32808;cursor:pointer}
+.big:active{transform:translateY(3px);box-shadow:0 3px 0 #a32808}
+.opt{display:flex;gap:10px;align-items:center;justify-content:center;min-height:44px;font-weight:700;margin-bottom:8px}
+.opt input{width:22px;height:22px;accent-color:var(--buoy)}
+.score{font:800 64px/1 'Baloo 2',sans-serif;color:#fff}
+.catch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 16px;padding:0;list-style:none}
+.catch li{background:rgba(244,251,253,.14);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+.note{font-size:13px;opacity:.8;margin-top:12px!important}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){#cast,.big{transition:none}}
+</style>
+</head>
+<body>
+<video id="vid" playsinline muted autoplay></video>
+<canvas id="cv"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="pill"><small>Pontos</small><b id="hScore">0</b></div>
+  <button class="pill" id="center" type="button">Centralizar alvo</button>
+  <div class="pill" style="text-align:right"><small>Arremesso</small><b id="hCast">1/5</b></div>
+</div>
+<div id="hint" hidden></div>
+<button id="cast" type="button" hidden>Arre&shy;messar</button>
+<div id="toast" hidden><h2 id="tTitle"></h2><p id="tSub"></p><svg id="tFish" viewBox="0 0 120 56" hidden><path d="M8 28c14-18 46-24 72-12l20-12-6 24 6 24-20-12C54 52 22 46 8 28z" fill="#e9a23b" stroke="#032c3d" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="25" r="4" fill="#032c3d"/><path d="M44 16v24M56 14v28M68 16v24" stroke="#032c3d" stroke-width="3" opacity=".35"/></svg></div>
+
+<div class="screen" id="menu">
+  <div class="card">
+    <p class="brand">Paraqueda Náutica</p>
+    <h1>Pesca de precisão</h1>
+    <p>Mire o celular no alvo flutuando na água e arremesse a isca. Quanto mais perto do centro, maior o peixe.</p>
+    <label class="opt"><input type="checkbox" id="useCam" checked> Usar a câmera (realidade aumentada)</label>
+    <button class="big" id="play" type="button">Jogar</button>
+    <p class="note">No celular, segure em pé e mova o aparelho para mirar. No computador, arraste a tela para mirar.</p>
+  </div>
+</div>
+
+<div class="screen" id="end" hidden>
+  <div class="card">
+    <p class="brand">Fim da rodada</p>
+    <div class="score" id="eScore">0</div>
+    <p id="eBest"></p>
+    <ul class="catch" id="eFish"></ul>
+    <button class="big" id="again" type="button">Jogar de novo</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d'),vid=$('vid');
+const D=Math.PI/180,EYE=4; // altura dos olhos acima da água (m), como num píer
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const FISH=[['Tucunaré',1.2,4.5],['Dourado',2,7],['Robalo',1.5,5],['Pintado',3,9],['Pacu',1,3.5],['Traíra',.6,2.5],['Tilápia',.4,1.6]];
+let W,H,F,last=0,mode='touch',gotSensor=false,sens=[0,74,0],cam=false,yaw0=0,vy=0,vp=-16,shake=0,prevF=null,drag=null,armed=false,best=0,toastT=0;
+const hist=[],G={state:'menu',casts:0,max:5,score:0,fish:[],target:null,lure:null,ripples:[],next:0};
+try{best=+localStorage.getItem('pesca-best')||0}catch(e){}
+
+function size(){const r=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);F=Math.max(W,H)/(2*Math.tan(31*D))}
+addEventListener('resize',size);size();
+
+// Matriz de rotação do aparelho (W3C DeviceOrientation: Z-X'-Y'')
+function mat(a,b,g){a*=D;b*=D;g*=D;const cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  return[cA*cG-sA*sB*sG,-cB*sA,cA*sG+cG*sA*sB, cG*sA+cA*sB*sG,cA*cB,sA*sG-cA*cG*sB, -cB*sG,sB,cB*cG]}
+let R=mat(0,74,0),Rt=R.slice();
+const norm=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l]};
+const fwd=()=>norm([-R[2],-R[5],-R[8]]);
+const angles=v=>({yaw:Math.atan2(-v[0],v[1])/D,pitch:Math.asin(clamp(v[2],-1,1))/D});
+const dir=(y,p)=>{y*=D;p*=D;return[-Math.sin(y)*Math.cos(p),Math.cos(y)*Math.cos(p),Math.sin(p)]};
+// mundo -> tela (o vetor é relativo aos olhos)
+function proj(w){const x=R[0]*w[0]+R[3]*w[1]+R[6]*w[2],y=R[1]*w[0]+R[4]*w[1]+R[7]*w[2],z=R[2]*w[0]+R[5]*w[1]+R[8]*w[2];
+  if(z>-.05)return null;return[W/2+x/-z*F,H/2-y/-z*F,-z]}
+const devXY=w=>[R[0]*w[0]+R[3]*w[1]+R[6]*w[2],R[1]*w[0]+R[4]*w[1]+R[7]*w[2]];
+
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;gotSensor=true;sens=[e.alpha,e.beta,e.gamma];if(mode==='gyro')Rt=mat(e.alpha,e.beta,e.gamma)});
+addEventListener('devicemotion',e=>{const a=e.acceleration;if(!armed||!a||a.x==null)return;if(Math.hypot(a.x,a.y,a.z)>13)cast()});
+
+// Arrastar para mirar (computador / sem giroscópio)
+cv.addEventListener('pointerdown',e=>{if(mode!=='touch'||G.state==='menu')return;drag={x:e.clientX,y:e.clientY,vy,vp};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;vy=drag.vy-(e.clientX-drag.x)*.1;vp=clamp(drag.vp-(e.clientY-drag.y)*.1,-70,30)});
+cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+addEventListener('keydown',e=>{if(G.state!=='play')return;const k=e.key;
+  if(k==='ArrowLeft')vy+=1.5;else if(k==='ArrowRight')vy-=1.5;else if(k==='ArrowUp')vp=Math.min(30,vp+1);else if(k==='ArrowDown')vp=Math.max(-70,vp-1);
+  else if(k===' '&&!e.repeat)arm();else return;e.preventDefault()});
+addEventListener('keyup',e=>{if(e.key===' '&&armed)cast()});
+
+const btn=$('cast');
+btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);arm()});
+btn.addEventListener('pointerup',()=>{if(armed)cast()});
+btn.addEventListener('pointercancel',()=>{armed=false;btn.classList.remove('on')});
+function arm(){if(G.state!=='play')return;armed=true;btn.classList.add('on');
+  hint(mode==='gyro'?'Dê um tranco pra frente com o celular (ou solte o botão)':'Solte para arremessar')}
+
+function hint(s){const h=$('hint');h.textContent=s;h.hidden=!s}
+function hud(){$('hScore').textContent=G.score;$('hCast').textContent=Math.min(G.casts+1,G.max)+'/'+G.max}
+
+function newTarget(){const i=G.casts,a=(yaw0+rand(-30,30))*D,d=rand(8,17);
+  G.target={x:-Math.sin(a)*d,y:Math.cos(a)*d,r:Math.max(1,2.1-i*.25),drift:i>=2?.7+(i-2)*.6:0,ph:rand(0,6)}}
+function tpos(t){const T=G.target,d=Math.hypot(T.x,T.y),s=Math.sin(t*.7+T.ph)*T.drift;return[T.x+T.y/d*s,T.y-T.x/d*s]}
+
+let now=0;
+function cast(){if(!armed||G.state!=='play')return;armed=false;btn.classList.remove('on');hint('');
+  // mira de ~150 ms atrás, antes do tranco mexer o aparelho
+  let h=hist[hist.length-1];for(let i=hist.length-1;i>=0;i--){if(hist[i].t<=now-.15){h=hist[i];break}}
+  const a=angles(h.f),s=Math.min(4,shake*.05),j=()=>(rand(-1,1)+rand(-1,1))/2*s;
+  const v=dir(a.yaw+j(),a.pitch+j());let g;
+  if(v[2]>-.03){const l=Math.hypot(v[0],v[1]);g=[v[0]/l*45,v[1]/l*45]}
+  else{const t=EYE/-v[2];g=[v[0]*t,v[1]*t];const l=Math.hypot(g[0],g[1]);if(l>45)g=[g[0]/l*45,g[1]/l*45]}
+  const fh=norm([v[0],v[1],0]),dist=Math.hypot(g[0],g[1]);
+  G.lure={s:[fh[0]*1.5,fh[1]*1.5,.3],e:[g[0],g[1],-EYE],t0:now,dur:.7+dist*.04,peak:2+dist*.25,land:false};
+  G.state='fly'}
+
+function land(t){const L=G.lure;L.land=true;G.ripples.push({x:L.e[0],y:L.e[1],t0:t});
+  const tp=tpos(t),r=G.target.r,d=Math.hypot(L.e[0]-tp[0],L.e[1]-tp[1]);
+  let pts=0,title,sub,fish=null;
+  if(d<=r*.35){pts=100;title='Na mosca!'}else if(d<=r*.7){pts=60;title='Boa pescada!'}else if(d<=r){pts=30;title='Pegou!'}
+  if(pts){const f=FISH[Math.floor(Math.random()*(pts===100?4:FISH.length))],kg=(f[1]+(f[2]-f[1])*(pts/100)*rand(.6,1)).toFixed(1).replace('.',',');
+    fish=f[0]+' '+kg+' kg';G.fish.push(fish);sub='+'+pts+' · '+fish}
+  else{title='Errou';sub='A isca caiu a '+d.toFixed(1).replace('.',',')+' m do alvo'}
+  G.score+=pts;G.casts++;hud();toast(title,sub,!!fish);G.state='result';G.next=t+2}
+
+function toast(a,b,f){$('tTitle').textContent=a;$('tSub').textContent=b;$('tFish').toggleAttribute('hidden',!f);$('toast').hidden=false;toastT=now+1.8}
+
+function nextCast(){G.lure=null;
+  if(G.casts>=G.max){finish();return}
+  newTarget();G.state='play';hint(mode==='gyro'?'Mire no alvo e segure o botão':'Arraste para mirar e segure o botão')}
+
+function finish(){G.state='over';$('hud').hidden=$('cast').hidden=true;hint('');
+  if(G.score>best){best=G.score;try{localStorage.setItem('pesca-best',best)}catch(e){}}
+  $('eScore').textContent=G.score+' pts';$('eBest').textContent=G.score>=best&&G.score>0?'Novo recorde!':'Recorde: '+best+' pts';
+  const ul=$('eFish');ul.replaceChildren(...(G.fish.length?G.fish:['Nenhum peixe desta vez']).map(s=>{const li=document.createElement('li');li.textContent=s;return li}));
+  $('end').hidden=false}
+
+function begin(){G.casts=0;G.score=0;G.fish=[];G.ripples=[];G.lure=null;$('menu').hidden=$('end').hidden=true;$('hud').hidden=$('cast').hidden=false;
+  if(mode==='gyro'){yaw0=angles(fwd()).yaw}else{vy=0;vp=-16;yaw0=0}
+  newTarget();G.state='play';hud();
+  hint(mode==='gyro'?'Mova o celular até a mira ficar sobre o alvo':'Arraste para mirar no alvo')}
+
+async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  vid.srcObject=s;await vid.play();vid.style.display='block';cam=true}catch(e){cam=false}}
+
+$('play').addEventListener('click',async()=>{
+  const asks=[];
+  for(const E of[window.DeviceMotionEvent,window.DeviceOrientationEvent])if(E&&typeof E.requestPermission==='function')asks.push(E.requestPermission().catch(()=>'denied'));
+  if($('useCam').checked&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)asks.push(startCam());
+  await Promise.all(asks);await new Promise(r=>setTimeout(r,350));
+  mode=gotSensor?'gyro':'touch';cv.style.cursor=mode==='touch'?'grab':'default';
+  if(mode==='gyro'){Rt=mat(...sens);R=Rt.slice()}
+  begin()});
+$('again').addEventListener('click',begin);
+$('center').addEventListener('click',()=>{if(G.state!=='play')return;yaw0=angles(fwd()).yaw;newTarget()});
+
+// ---------- desenho ----------
+function poly(pts){cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath()}
+function groundRing(x,y,r,z){const pts=[];for(let k=0;k<32;k++){const a=k/32*2*Math.PI,p=proj([x+Math.cos(a)*r,y+Math.sin(a)*r,(z||0)-EYE]);if(!p)return null;pts.push(p)}return pts}
+const hz=(yaw,d,z)=>{const a=yaw*D;return[-Math.sin(a)*d,Math.cos(a)*d,z]};
+
+function scene(t,view){
+  // horizonte
+  const hp=[];for(let y=view+80;y>=view-80;y-=4){const p=proj(hz(y,3000,-EYE));if(p)hp.push(p)}
+  let down=[0,1],hc=[W/2,H/2-F*Math.tan(angles(fwd()).pitch*D)];
+  if(hp.length>1){const a=hp[0],b=hp[hp.length-1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;down=[-(b[1]-a[1])/l,(b[0]-a[0])/l];hc=hp[hp.length>>1]}
+  const big=Math.max(W,H)*3;
+  if(!cam){
+    const sky=cx.createLinearGradient(hc[0],hc[1],hc[0]-down[0]*H,hc[1]-down[1]*H);
+    sky.addColorStop(0,'#ffd9a8');sky.addColorStop(.25,'#8fcbd9');sky.addColorStop(1,'#1d6f93');
+    cx.fillStyle=sky;cx.fillRect(0,0,W,H);
+    const sun=proj(dir(yaw0+38,7));if(sun){const g=cx.createRadialGradient(sun[0],sun[1],0,sun[0],sun[1],F*.25);g.addColorStop(0,'rgba(255,244,214,1)');g.addColorStop(.12,'rgba(255,236,190,.95)');g.addColorStop(.13,'rgba(255,214,150,.45)');g.addColorStop(1,'rgba(255,214,150,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H)}
+    // margem com mata ao longe
+    const sh=[];for(let y=view+80;y>=view-80;y-=2){const h=28+16*Math.sin(y*D*3)+9*Math.sin(y*D*11+1)+4*Math.sin(y*D*29);const p=proj(hz(y,800,h-EYE));if(p)sh.push(p)}
+    if(sh.length>1&&hp.length>1){poly(sh.concat(hp.slice().reverse()));cx.fillStyle='#2c5e47';cx.fill()}
+    if(hp.length>1){const a=hp[0],b=hp[hp.length-1];
+      poly(hp.concat([[b[0]+down[0]*big,b[1]+down[1]*big],[a[0]+down[0]*big,a[1]+down[1]*big]]));
+      const w=cx.createLinearGradient(hc[0],hc[1],hc[0]+down[0]*H,hc[1]+down[1]*H);w.addColorStop(0,'#5fa9bd');w.addColorStop(.35,'#1c7591');w.addColorStop(1,'#05506b');cx.fillStyle=w;cx.fill()}
+    else if(angles(fwd()).pitch<0){cx.fillStyle='#05506b';cx.fillRect(0,0,W,H)}
+    // ondas
+    cx.lineCap='round';
+    for(const r of[5,7,9.5,13,17,23,31,42]){cx.beginPath();let on=false;
+      for(let y=view+60;y>=view-60;y-=3){const p=proj(hz(y,r+Math.sin(t*1.2+y*.4+r)*.25,-EYE));if(!p){on=false;continue}on?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]);on=true}
+      cx.strokeStyle='rgba(244,251,253,'+(.28-r*.004)+')';cx.lineWidth=Math.max(1,F*.12/r);cx.stroke()}
+  }else{
+    const g=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(3,44,61,.55)');cx.fillStyle=g;cx.fillRect(0,0,W,H)
+  }
+}
+
+function drawTarget(t){if(!G.target)return;const[x,y]=tpos(t),r=G.target.r;
+  const sh=groundRing(x,y,r*1.05,-.02);if(!sh)return;
+  poly(sh);cx.fillStyle='rgba(3,44,61,.35)';cx.fill();
+  [[1,'#ff4b1f'],[.7,'#f4fbfd'],[.35,'#ff4b1f']].forEach(([k,c])=>{const p=groundRing(x,y,r*k,.04);if(p){poly(p);cx.fillStyle=c;cx.fill();cx.strokeStyle='rgba(3,44,61,.5)';cx.lineWidth=1.5;cx.stroke()}});
+  // boia no centro
+  const bob=Math.sin(t*2.2)*.05,b0=proj([x,y,-EYE+.05]),b1=proj([x,y,-EYE+.9+bob]);
+  if(b0&&b1){cx.strokeStyle='#032c3d';cx.lineWidth=Math.max(1.5,F*.04/b1[2]);cx.beginPath();cx.moveTo(b0[0],b0[1]);cx.lineTo(b1[0],b1[1]);cx.stroke();
+    const rr=Math.max(4,F*.16/b1[2]);cx.fillStyle='#ff4b1f';cx.beginPath();cx.arc(b1[0],b1[1],rr,Math.PI,0);cx.fill();cx.fillStyle='#f4fbfd';cx.beginPath();cx.arc(b1[0],b1[1],rr,0,Math.PI);cx.fill();cx.strokeStyle='#032c3d';cx.lineWidth=1.5;cx.beginPath();cx.arc(b1[0],b1[1],rr,0,2*Math.PI);cx.stroke()}
+}
+
+function offscreen(t){if(!G.target||G.state==='menu')return;const[x,y]=tpos(t),w=[x,y,-EYE],p=proj(w),m=40;
+  if(p&&p[0]>m&&p[0]<W-m&&p[1]>m+60&&p[1]<H-m-120)return;
+  let[dx,dy]=devXY(w);dy=-dy;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+  const s=Math.min((W/2-m)/Math.abs(dx||1e-6),(H/2-m-70)/Math.abs(dy||1e-6)),ax=W/2+dx*s,ay=H/2+dy*s,an=Math.atan2(dy,dx);
+  cx.save();cx.translate(ax,ay);cx.rotate(an);cx.fillStyle='#ff4b1f';cx.strokeStyle='#f4fbfd';cx.lineWidth=3;cx.beginPath();cx.moveTo(18,0);cx.lineTo(-12,-14);cx.lineTo(-6,0);cx.lineTo(-12,14);cx.closePath();cx.fill();cx.stroke();cx.restore()}
+
+function rod(t,lp){const bx=W*.92,by=H+20,tx=W*.66,ty=H*.6;
+  cx.lineCap='round';cx.strokeStyle='#1b1b1b';cx.lineWidth=9;cx.beginPath();cx.moveTo(bx,by);cx.lineTo(bx-(bx-tx)*.25,by-(by-ty)*.25);cx.stroke();
+  cx.strokeStyle='#2a2a2a';cx.lineWidth=4;cx.beginPath();cx.moveTo(bx,by);cx.lineTo(tx,ty);cx.stroke();
+  cx.fillStyle='#c9c9c9';cx.beginPath();cx.arc(bx-(bx-tx)*.18,by-(by-ty)*.18,10,0,2*Math.PI);cx.fill();
+  const L=lp||[tx,ty+34+Math.sin(t*3)*3];
+  cx.strokeStyle='rgba(244,251,253,.85)';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(tx,ty);
+  cx.quadraticCurveTo((tx+L[0])/2,Math.max(ty,L[1])+(G.lure&&G.lure.land?40:6),L[0],L[1]);cx.stroke();
+  if(!lp){cx.fillStyle='#ffcf33';cx.strokeStyle='#032c3d';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(L[0],L[1]+6,5,9,0,0,2*Math.PI);cx.fill();cx.stroke()}}
+
+function lure(t){const L=G.lure;if(!L)return null;const u=clamp((t-L.t0)/L.dur,0,1);
+  if(u>=1&&!L.land)land(t);
+  const w=[L.s[0]+(L.e[0]-L.s[0])*u,L.s[1]+(L.e[1]-L.s[1])*u,L.s[2]+(L.e[2]+.05-L.s[2])*u+L.peak*4*u*(1-u)];
+  let p=proj(w);const tip=[W*.66,H*.6];
+  if(!p)p=tip;const k=Math.min(1,u*5);p=[tip[0]+(p[0]-tip[0])*k,tip[1]+(p[1]-tip[1])*k,p[2]||1];
+  const rr=Math.max(3,F*.12/(p[2]||1));cx.fillStyle='#ffcf33';cx.strokeStyle='#032c3d';cx.lineWidth=1.5;cx.beginPath();cx.arc(p[0],p[1],rr,0,2*Math.PI);cx.fill();cx.stroke();
+  return p}
+
+function ripples(t){G.ripples=G.ripples.filter(r=>t-r.t0<1.6);for(const r of G.ripples){const u=(t-r.t0)/1.6;for(const k of[1,.6]){const p=groundRing(r.x,r.y,.2+u*2.6*k,.03);if(p){poly(p);cx.strokeStyle='rgba(255,255,255,'+(1-u)*.8+')';cx.lineWidth=2;cx.stroke()}}}}
+
+function crosshair(){const steady=shake<7,c=steady?'#f4fbfd':'#ff4b1f',x=W/2,y=H/2;
+  cx.strokeStyle='rgba(3,44,61,.6)';cx.lineWidth=5;ch(x,y);cx.strokeStyle=c;cx.lineWidth=2.5;ch(x,y);
+  if(!steady&&G.state==='play'){cx.font='800 14px Nunito,sans-serif';cx.textAlign='center';cx.fillStyle=c;cx.fillText('segure firme',x,y+42)}}
+function ch(x,y){cx.beginPath();cx.arc(x,y,18,0,2*Math.PI);cx.moveTo(x-30,y);cx.lineTo(x-10,y);cx.moveTo(x+10,y);cx.lineTo(x+30,y);cx.moveTo(x,y-30);cx.lineTo(x,y-10);cx.moveTo(x,y+10);cx.lineTo(x,y+30);cx.stroke()}
+
+function frame(ts){now=ts/1000;const t=now,raw=t-(last||t),dt=Math.min(.05,raw);last=t;
+  if(mode==='touch'){const play=G.state==='play'||G.state==='fly';
+    const my=G.state==='menu'?Math.sin(t*.15)*25:vy+(play?Math.sin(t*.9)*1.1:0),mp=G.state==='menu'?-14:vp+(play?Math.sin(t*1.3)*.5:0);
+    Rt=mat(my,90+mp,0)}
+  const k=Math.min(1,dt*14);for(let i=0;i<9;i++)R[i]+=(Rt[i]-R[i])*k;
+  const f=fwd();if(prevF&&raw>0){const a=Math.acos(clamp(f[0]*prevF[0]+f[1]*prevF[1]+f[2]*prevF[2],-1,1))/D/raw;shake+=(a-shake)*Math.min(1,raw*6)}prevF=f;
+  hist.push({t,f});while(hist.length&&hist[0].t<t-.6)hist.shift();
+  cx.clearRect(0,0,W,H);
+  scene(t,angles(f).yaw);ripples(t);drawTarget(t);
+  const lp=lure(t);
+  if(G.state!=='menu'&&G.state!=='over'){rod(t,lp);crosshair();offscreen(t)}
+  if(G.state==='result'&&t>G.next)nextCast();
+  if(toastT&&t>toastT){$('toast').hidden=true;toastT=0}
+  requestAnimationFrame(frame)}
+
+function start(d){if(d&&d.best>best)best=d.best;newTarget();requestAnimationFrame(frame)}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({best}));
+hot&&hot.ready?hot.ready(start):start(hot&&hot.data||{});
+}
+</script>
+</body>
+</html>
