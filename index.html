@@ -183,15 +183,16 @@ function renderMenu(){
 }
 $('cats').innerHTML=CATS.map(([n,s])=>`<a href="${SITE}${s}/" target="_blank" rel="noopener">${n}</a>`).join('');
 // ---------- sons (gerados no ElevenLabs, pasta sons/) ----------
-const SFX={},AC=window.AudioContext||window.webkitAudioContext;let ac=null,master=null,muted=false,amb=null,reel=null;
+const SFX={},AC=window.AudioContext||window.webkitAudioContext;let ac=null,master=null,muted=false,amb=null,mus=null,reel=null;
 try{muted=localStorage.getItem('pesca-mudo')==='1'}catch(e){}
 function audioInit(){if(ac){if(ac.state==='suspended')ac.resume();return}if(!AC)return;
   ac=new AC();master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);
-  ['ambiente','carretilha','arremesso','splash','fisgou','errou','cupom','clique'].forEach(n=>
+  ['musica','ambiente','carretilha','arremesso','splash','fisgou','errou','cupom','clique'].forEach(n=>
     fetch('sons/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>ac.decodeAudioData(b))
-      .then(buf=>{SFX[n]=buf;if(n==='ambiente'&&G.state!=='menu')ambience()}).catch(()=>{}))}
+      .then(buf=>{SFX[n]=buf;if((n==='ambiente'||n==='musica')&&G.state!=='menu')ambience()}).catch(()=>{}))}
 function sfx(n,vol,loop){if(!ac||!SFX[n])return null;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=SFX[n];s.loop=!!loop;g.gain.value=vol==null?1:vol;s.connect(g);g.connect(master);s.start();return s}
-function ambience(){if(!amb)amb=sfx('ambiente',.35,true)}
+// música de fundo: "Ride The Waves" (Mixkit, licença gratuita) do pack de edição
+function ambience(){if(!amb)amb=sfx('ambiente',.3,true);if(!mus)mus=sfx('musica',.22,true)}
 function reelStop(){if(reel){try{reel.stop()}catch(e){}reel=null}}
 const click=()=>sfx('clique',.5);
 function setMute(m){muted=m;if(master)master.gain.value=m?0:1;$('mute').setAttribute('aria-pressed',String(m));$('mute').textContent=m?'Mudo':'Som';try{localStorage.setItem('pesca-mudo',m?'1':'0')}catch(e){}}
