@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Pesca de precisão</title>
-<meta name="claude:search" content="Jogo de pesca em realidade aumentada para celular: o jogador mira movendo o aparelho (giroscópio) e arremessa a isca num alvo flutuando na água. Pontua pela precisão, em cinco arremessos por rodada, e mostra o peixe fisgado. Visual de lago ao entardecer com boia vermelha e branca; no computador, arrasta-se para mirar.">
+<meta name="claude:search" content="Jogo de pesca em realidade aumentada para celular: o jogador mira movendo o aparelho (giroscópio) e arremessa a isca num alvo flutuando na água. Pontua pela precisão em cinco arremessos por rodada; quem acerta o alvo ganha um cupom de desconto da classe escolhida. Menu com classes de prêmio, categorias da loja e endereço no rodapé, sobre um lago ao entardecer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,700;0,800;1,800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--deep:#032c3d;--sea:#05506b;--foam:#f4fbfd;--buoy:#ff4b1f;--leaf:#1e4b3a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -14,29 +14,59 @@ html,body{height:100%;margin:0;background:var(--deep);color:var(--foam);font:16p
 video,canvas{position:fixed;inset:0;width:100%;height:100%}
 video{object-fit:cover;display:none}
 canvas{cursor:grab}
-.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;pointer-events:none;font-family:'Baloo 2',sans-serif}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;pointer-events:none;font-family:Saira,sans-serif}
 .pill{background:rgba(3,44,61,.75);border-radius:14px;padding:6px 14px;line-height:1.1}
 .pill small{display:block;font:700 13px Nunito,sans-serif;opacity:.85}
 .pill b{font-size:24px;font-weight:800}
 #center{pointer-events:auto;border:0;color:var(--foam);font:700 14px Nunito,sans-serif;min-height:44px}
-#cast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);width:100px;height:100px;border-radius:50%;border:5px solid var(--foam);background:var(--buoy);color:#fff;font:800 16px/1.05 'Baloo 2',sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);touch-action:none}
+#cast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);width:100px;height:100px;border-radius:50%;border:5px solid var(--foam);background:var(--buoy);color:#fff;font:800 16px/1.05 Saira,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);touch-action:none}
 #cast.on{background:#c7340f;transform:translateX(-50%) scale(.93)}
 #cast:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #hint{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);text-align:center;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none;max-width:420px;margin:auto}
 #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:min(340px,calc(100% - 32px));background:var(--foam);color:var(--deep);border-radius:20px;padding:16px 18px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4);pointer-events:none}
-#toast h2{margin:0;font:800 30px/1.05 'Baloo 2',sans-serif}
+#toast h2{margin:0;font:800 30px/1.05 Saira,sans-serif}
 #toast p{margin:4px 0 0;font-weight:700}
 #toast svg{width:120px;height:56px;display:block;margin:6px auto 0}
-.screen{position:fixed;inset:0;display:grid;place-items:end center;padding:24px 16px calc(env(safe-area-inset-bottom,0px) + 32px);background:linear-gradient(180deg,rgba(3,44,61,0) 30%,rgba(3,44,61,.94) 72%)}
-.card{width:min(420px,100%);text-align:center}
+.screen{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;padding-top:calc(env(safe-area-inset-top,0px) + 18px)}
+.logo{width:min(340px,80vw);height:auto;display:block;filter:drop-shadow(0 4px 12px rgba(3,44,61,.35))}
+.gap{flex:1 0 24vh}
+.panel{width:100%;display:flex;flex-direction:column;align-items:center;padding:90px 16px 0;background:linear-gradient(180deg,rgba(3,44,61,0),rgba(3,44,61,.93) 90px,var(--deep) 200px)}
+.card{width:min(440px,100%);text-align:center}
 .brand{font-weight:800;font-size:15px;opacity:.9;margin:0}
-h1{font:800 clamp(42px,12vw,56px)/1.02 'Baloo 2',sans-serif;margin:4px 0 10px}
+h1{font:italic 800 clamp(40px,11vw,54px)/1.02 Saira,sans-serif;margin:0 0 8px}
+h2{font:italic 800 22px/1.1 Saira,sans-serif;margin:28px 0 10px}
 .card p{margin:0 0 14px}
-.big{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--buoy);color:#fff;font:800 22px 'Baloo 2',sans-serif;box-shadow:0 6px 0 #a32808;cursor:pointer}
+.cls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:center;text-align:left;width:100%;background:var(--foam);color:var(--deep);border:3px solid var(--foam);border-radius:18px;padding:14px 16px;margin:0 0 12px;cursor:pointer;font:inherit}
+.cls[aria-pressed=true]{border-color:var(--buoy);box-shadow:0 0 0 3px rgba(255,75,31,.35)}
+.off{grid-row:span 2;font:italic 800 34px/.95 Saira,sans-serif;color:var(--buoy);border-right:2px dashed rgba(3,44,61,.3);padding-right:14px;text-align:center}
+.off small{display:block;font-size:16px}
+.cls b{font-size:18px;line-height:1.2}
+.cls span{font-size:14px;font-weight:700;opacity:.8;line-height:1.3}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.menu a,.menu button,.ghost{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;background:rgba(244,251,253,.1);color:var(--foam);border:2px solid rgba(244,251,253,.3);font:800 16px Nunito,sans-serif;text-decoration:none;cursor:pointer;padding:0 12px}
+.how{text-align:left;margin:12px 0 0;padding:14px 16px 14px 36px;background:rgba(244,251,253,.08);border-radius:14px}
+.how li{margin:4px 0}
+.cats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.cats a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:#3554a8;color:#fff;text-decoration:none;font-weight:800;font-size:15px}
+footer{width:calc(100% + 32px);margin:36px -16px 0;padding:24px 16px calc(env(safe-area-inset-bottom,0px) + 24px);background:#021f2b;text-align:center;font-size:14px;line-height:1.55}
+footer img{width:170px;height:auto;margin-bottom:8px}
+footer p{margin:0 0 6px}
+footer a{color:#fff;font-weight:800}
+#end{display:grid;place-items:center;padding:24px 16px calc(env(safe-area-inset-bottom,0px) + 24px);background:rgba(3,44,61,.88)}
+.ticket{background:var(--foam);color:var(--deep);border-radius:18px;padding:16px;margin:0 0 16px}
+.ticket p{margin:0}
+.ticket b{font:italic 800 24px/1.1 Saira,sans-serif;display:block}
+.code{font:italic 800 34px/1 Saira,sans-serif;letter-spacing:2px;border:3px dashed var(--buoy);border-radius:12px;padding:12px;margin:12px 0;color:var(--buoy);user-select:text;-webkit-user-select:text}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ticket .row a,.ticket .row button{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;border:0;font:800 16px Nunito,sans-serif;text-decoration:none;cursor:pointer;background:var(--deep);color:#fff}
+.ticket .row a{background:var(--buoy)}
+.miss{background:rgba(244,251,253,.1);border-radius:14px;padding:12px 14px;margin:0 0 16px;font-weight:700}
+.big{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--buoy);color:#fff;font:800 22px Saira,sans-serif;box-shadow:0 6px 0 #a32808;cursor:pointer}
 .big:active{transform:translateY(3px);box-shadow:0 3px 0 #a32808}
 .opt{display:flex;gap:10px;align-items:center;justify-content:center;min-height:44px;font-weight:700;margin-bottom:8px}
 .opt input{width:22px;height:22px;accent-color:var(--buoy)}
-.score{font:800 64px/1 'Baloo 2',sans-serif;color:#fff}
+.score{font:800 64px/1 Saira,sans-serif;color:#fff}
 .catch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 16px;padding:0;list-style:none}
 .catch li{background:rgba(244,251,253,.14);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
 .note{font-size:13px;opacity:.8;margin-top:12px!important}
@@ -58,13 +88,39 @@ h1{font:800 clamp(42px,12vw,56px)/1.02 'Baloo 2',sans-serif;margin:4px 0 10px}
 <div id="toast" hidden><h2 id="tTitle"></h2><p id="tSub"></p><svg id="tFish" viewBox="0 0 120 56" hidden><path d="M8 28c14-18 46-24 72-12l20-12-6 24 6 24-20-12C54 52 22 46 8 28z" fill="#e9a23b" stroke="#032c3d" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="25" r="4" fill="#032c3d"/><path d="M44 16v24M56 14v28M68 16v24" stroke="#032c3d" stroke-width="3" opacity=".35"/></svg></div>
 
 <div class="screen" id="menu">
-  <div class="card">
-    <p class="brand">Paraqueda Náutica</p>
-    <h1>Pesca de precisão</h1>
-    <p>Mire o celular no alvo flutuando na água e arremesse a isca. Quanto mais perto do centro, maior o peixe.</p>
-    <label class="opt"><input type="checkbox" id="useCam" checked> Usar a câmera (realidade aumentada)</label>
-    <button class="big" id="play" type="button">Jogar</button>
-    <p class="note">No celular, segure em pé e mova o aparelho para mirar. No computador, arraste a tela para mirar.</p>
+  <div class="wrap">
+    <img class="logo" src="logo.png" alt="Paraqueda Pesca" width="900" height="271">
+    <div class="gap"></div>
+    <div class="panel">
+      <div class="card">
+        <h1>Pesca de precisão</h1>
+        <p>Mire o celular no alvo flutuando na água e arremesse a isca. Acertou o alvo, ganhou o cupom.</p>
+        <h2>Escolha a classe</h2>
+        <div id="classes"></div>
+        <label class="opt"><input type="checkbox" id="useCam" checked> Usar a câmera (realidade aumentada)</label>
+        <button class="big" id="play" type="button">Jogar</button>
+        <div class="menu">
+          <button id="mHow" type="button" aria-expanded="false">Como jogar</button>
+          <a href="https://paraquedapesca.com.br" target="_blank" rel="noopener">Loja online</a>
+        </div>
+        <ol class="how" id="how" hidden>
+          <li>Toque em Jogar e permita a câmera e o movimento do celular.</li>
+          <li>Segure o celular em pé e mova até a mira ficar sobre o alvo.</li>
+          <li>Segure o botão Arremessar e dê um tranco pra frente com o celular (ou solte o botão).</li>
+          <li>São 5 arremessos. Acerte o alvo para ganhar o cupom da classe escolhida.</li>
+          <li>Use o cupom no carrinho da loja online.</li>
+        </ol>
+        <p class="note" id="mBest"></p>
+        <h2>Categorias da loja</h2>
+        <nav class="cats" id="cats"></nav>
+      </div>
+      <footer>
+        <img src="logo.png" alt="" width="900" height="271">
+        <p><b>Paraqueda Pesca</b><br>Rua 14, nº 612 - Consolação - Rio Claro/SP - CEP 13500-130</p>
+        <p>Segunda à sexta: 8h às 18h | aos sábados: 8h às 12h</p>
+        <p><a href="https://paraquedapesca.com.br" target="_blank" rel="noopener">paraquedapesca.com.br</a></p>
+      </footer>
+    </div>
   </div>
 </div>
 
@@ -74,7 +130,19 @@ h1{font:800 clamp(42px,12vw,56px)/1.02 'Baloo 2',sans-serif;margin:4px 0 10px}
     <div class="score" id="eScore">0</div>
     <p id="eBest"></p>
     <ul class="catch" id="eFish"></ul>
+    <div class="ticket" id="eWin" hidden>
+      <p>Você ganhou</p>
+      <b id="eWinTxt"></b>
+      <div class="code" id="eCode"></div>
+      <p id="eRule">Aplique o cupom no carrinho da loja online.</p>
+      <div class="row">
+        <button id="copy" type="button">Copiar cupom</button>
+        <a id="eUse" href="https://paraquedapesca.com.br" target="_blank" rel="noopener">Usar no site</a>
+      </div>
+    </div>
+    <p class="miss" id="eMiss" hidden></p>
     <button class="big" id="again" type="button">Jogar de novo</button>
+    <div class="menu"><button id="toMenu" type="button">Menu</button><a href="https://paraquedapesca.com.br" target="_blank" rel="noopener">Loja online</a></div>
   </div>
 </div>
 
@@ -84,9 +152,32 @@ const $=id=>document.getElementById(id);
 const cv=$('cv'),cx=cv.getContext('2d'),vid=$('vid');
 const D=Math.PI/180,EYE=4; // altura dos olhos acima da água (m), como num píer
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Classes de prêmio. Para criar outra, copie a linha e troque os dados.
+// "acertos" = quantos acertos no alvo, na rodada de 5 arremessos, para ganhar o cupom.
+// O cupom precisa existir com o mesmo código na loja online.
+const CLASSES=[
+  {nome:'Roupas de pesca',desconto:'50%',cupom:'PESCA50',acertos:1,link:'https://www.paraquedanautica.com.br/pesca-e-camping/vestuario/'}
+];
+const SITE='https://www.paraquedanautica.com.br/pesca-e-camping/';
+const CATS=[['Iscas artificiais','iscas-artificiais'],['Molinetes','molinetes-e-spincasts'],['Carretilhas','carretilhas-e-protetores'],['Varas e suportes','varas-e-suportes'],['Linhas','linhas-e-derivados'],['Anzóis e garateias','anzois-e-garateias'],['Vestuário','vestuario'],['Iscas naturais','iscas-naturais'],['Caixas e estojos','caixas-e-estojos'],['Acessórios','acessorios-e-apetrechos'],['Lanternas','lanternas'],['Camping e lazer','camping-e-lazer']];
+let cls=CLASSES[0];
 const FISH=[['Tucunaré',1.2,4.5],['Dourado',2,7],['Robalo',1.5,5],['Pintado',3,9],['Pacu',1,3.5],['Traíra',.6,2.5],['Tilápia',.4,1.6]];
 let W,H,F,last=0,mode='touch',gotSensor=false,sens=[0,74,0],cam=false,yaw0=0,vy=0,vp=-16,shake=0,prevF=null,drag=null,armed=false,best=0,toastT=0;
-const hist=[],G={state:'menu',casts:0,max:5,score:0,fish:[],target:null,lure:null,ripples:[],next:0};
+const hist=[],G={state:'menu',casts:0,max:5,score:0,fish:[],hits:0,won:false,target:null,lure:null,ripples:[],next:0};
+
+// ---------- menu ----------
+const rule=c=>'Acerte o alvo'+(c.acertos>1?' '+c.acertos+' vezes':'')+' e ganhe o cupom';
+function renderMenu(){
+  $('classes').innerHTML=CLASSES.map((c,i)=>`<button type="button" class="cls" data-i="${i}" aria-pressed="${c===cls}"><span class="off">${c.desconto}<small>OFF</small></span><b>${c.nome}</b><span>${rule(c)}</span></button>`).join('');
+  $('mBest').textContent=best?'Seu recorde: '+best+' pts':'';
+}
+$('cats').innerHTML=CATS.map(([n,s])=>`<a href="${SITE}${s}/" target="_blank" rel="noopener">${n}</a>`).join('');
+$('classes').addEventListener('click',e=>{const b=e.target.closest('.cls');if(!b)return;cls=CLASSES[+b.dataset.i];renderMenu()});
+$('mHow').addEventListener('click',()=>{const h=$('how');h.hidden=!h.hidden;$('mHow').setAttribute('aria-expanded',String(!h.hidden))});
+$('toMenu').addEventListener('click',()=>{$('end').hidden=true;G.state='menu';G.lure=null;G.ripples=[];renderMenu();$('menu').hidden=false;$('menu').scrollTop=0});
+$('copy').addEventListener('click',()=>{const b=$('copy');
+  const sel=()=>{const r=document.createRange();r.selectNodeContents($('eCode'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Código selecionado'};
+  try{navigator.clipboard.writeText(cls.cupom).then(()=>{b.textContent='Copiado!'},sel)}catch(e){sel()}});
 try{best=+localStorage.getItem('pesca-best')||0}catch(e){}
 
 function size(){const r=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);F=Math.max(W,H)/(2*Math.tan(31*D))}
@@ -148,7 +239,8 @@ function land(t){const L=G.lure;L.land=true;G.ripples.push({x:L.e[0],y:L.e[1],t0
   let pts=0,title,sub,fish=null;
   if(d<=r*.35){pts=100;title='Na mosca!'}else if(d<=r*.7){pts=60;title='Boa pescada!'}else if(d<=r){pts=30;title='Pegou!'}
   if(pts){const f=FISH[Math.floor(Math.random()*(pts===100?4:FISH.length))],kg=(f[1]+(f[2]-f[1])*(pts/100)*rand(.6,1)).toFixed(1).replace('.',',');
-    fish=f[0]+' '+kg+' kg';G.fish.push(fish);sub='+'+pts+' · '+fish}
+    fish=f[0]+' '+kg+' kg';G.fish.push(fish);sub='+'+pts+' · '+fish;
+    G.hits++;if(!G.won&&G.hits>=cls.acertos){G.won=true;sub+=' · Cupom liberado!'}}
   else{title='Errou';sub='A isca caiu a '+d.toFixed(1).replace('.',',')+' m do alvo'}
   G.score+=pts;G.casts++;hud();toast(title,sub,!!fish);G.state='result';G.next=t+2}
 
@@ -162,12 +254,15 @@ function finish(){G.state='over';$('hud').hidden=$('cast').hidden=true;hint('');
   if(G.score>best){best=G.score;try{localStorage.setItem('pesca-best',best)}catch(e){}}
   $('eScore').textContent=G.score+' pts';$('eBest').textContent=G.score>=best&&G.score>0?'Novo recorde!':'Recorde: '+best+' pts';
   const ul=$('eFish');ul.replaceChildren(...(G.fish.length?G.fish:['Nenhum peixe desta vez']).map(s=>{const li=document.createElement('li');li.textContent=s;return li}));
+  $('eWin').hidden=!G.won;$('eMiss').hidden=G.won;
+  if(G.won){$('eWinTxt').textContent=cls.desconto+' OFF em '+cls.nome.toLowerCase();$('eCode').textContent=cls.cupom;$('eUse').href=cls.link;$('copy').textContent='Copiar cupom'}
+  else $('eMiss').textContent='Não foi dessa vez. '+rule(cls)+' de '+cls.desconto+' OFF em '+cls.nome.toLowerCase()+'.';
   $('end').hidden=false}
 
-function begin(){G.casts=0;G.score=0;G.fish=[];G.ripples=[];G.lure=null;$('menu').hidden=$('end').hidden=true;$('hud').hidden=$('cast').hidden=false;
+function begin(){G.casts=0;G.score=0;G.fish=[];G.hits=0;G.won=false;G.ripples=[];G.lure=null;$('menu').hidden=$('end').hidden=true;$('hud').hidden=$('cast').hidden=false;
   if(mode==='gyro'){yaw0=angles(fwd()).yaw}else{vy=0;vp=-16;yaw0=0}
   newTarget();G.state='play';hud();
-  hint(mode==='gyro'?'Mova o celular até a mira ficar sobre o alvo':'Arraste para mirar no alvo')}
+  hint(cls.nome+' '+cls.desconto+' OFF: acerte o alvo! '+(mode==='gyro'?'Mova o celular até a mira ficar sobre ele.':'Arraste para mirar.'))}
 
 async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
   vid.srcObject=s;await vid.play();vid.style.display='block';cam=true}catch(e){cam=false}}
@@ -271,7 +366,7 @@ function frame(ts){now=ts/1000;const t=now,raw=t-(last||t),dt=Math.min(.05,raw);
   if(toastT&&t>toastT){$('toast').hidden=true;toastT=0}
   requestAnimationFrame(frame)}
 
-function start(d){if(d&&d.best>best)best=d.best;newTarget();requestAnimationFrame(frame)}
+function start(d){if(d&&d.best>best)best=d.best;renderMenu();newTarget();requestAnimationFrame(frame)}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({best}));
 hot&&hot.ready?hot.ready(start):start(hot&&hot.data||{});
