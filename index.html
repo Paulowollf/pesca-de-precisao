@@ -18,6 +18,9 @@ canvas{cursor:grab}
 .pill{background:rgba(3,44,61,.75);border-radius:14px;padding:6px 14px;line-height:1.1}
 .pill small{display:block;font:700 13px Nunito,sans-serif;opacity:.85}
 .pill b{font-size:24px;font-weight:800}
+.mid{display:flex;gap:6px}
+#mute{pointer-events:auto;border:0;color:var(--foam);font:700 14px Nunito,sans-serif;min-height:44px;min-width:56px}
+#mute[aria-pressed=true]{text-decoration:line-through;opacity:.8}
 #center{pointer-events:auto;border:0;color:var(--foam);font:700 14px Nunito,sans-serif;min-height:44px}
 #cast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);width:100px;height:100px;border-radius:50%;border:5px solid var(--foam);background:var(--buoy);color:#fff;font:800 16px/1.05 Saira,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);touch-action:none}
 #cast.on{background:#c7340f;transform:translateX(-50%) scale(.93)}
@@ -85,7 +88,7 @@ footer a{color:#fff;font-weight:800}
 
 <div class="hud" id="hud" hidden>
   <div class="pill"><small>Pontos</small><b id="hScore">0</b></div>
-  <button class="pill" id="center" type="button">Centralizar alvo</button>
+  <div class="mid"><button class="pill" id="center" type="button">Centralizar</button><button class="pill" id="mute" type="button" aria-pressed="false">Som</button></div>
   <div class="pill" style="text-align:right"><small>Arremesso</small><b id="hCast">1/5</b></div>
 </div>
 <div id="hint" hidden></div>
@@ -179,9 +182,25 @@ function renderMenu(){
   $('mBest').textContent=best?'Seu recorde: '+best+' pts':'';
 }
 $('cats').innerHTML=CATS.map(([n,s])=>`<a href="${SITE}${s}/" target="_blank" rel="noopener">${n}</a>`).join('');
-$('classes').addEventListener('click',e=>{const b=e.target.closest('.cls');if(!b)return;cls=CLASSES[+b.dataset.i];renderMenu()});
-$('mHow').addEventListener('click',()=>{const h=$('how');h.hidden=!h.hidden;$('mHow').setAttribute('aria-expanded',String(!h.hidden))});
-$('toMenu').addEventListener('click',()=>{$('end').hidden=true;G.state='menu';G.lure=null;G.ripples=[];renderMenu();$('menu').hidden=false;$('menu').scrollTop=0});
+// ---------- sons (gerados no ElevenLabs, pasta sons/) ----------
+const SFX={},AC=window.AudioContext||window.webkitAudioContext;let ac=null,master=null,muted=false,amb=null,reel=null;
+try{muted=localStorage.getItem('pesca-mudo')==='1'}catch(e){}
+function audioInit(){if(ac){if(ac.state==='suspended')ac.resume();return}if(!AC)return;
+  ac=new AC();master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);
+  ['ambiente','carretilha','arremesso','splash','fisgou','errou','cupom','clique'].forEach(n=>
+    fetch('sons/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>ac.decodeAudioData(b))
+      .then(buf=>{SFX[n]=buf;if(n==='ambiente'&&G.state!=='menu')ambience()}).catch(()=>{}))}
+function sfx(n,vol,loop){if(!ac||!SFX[n])return null;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=SFX[n];s.loop=!!loop;g.gain.value=vol==null?1:vol;s.connect(g);g.connect(master);s.start();return s}
+function ambience(){if(!amb)amb=sfx('ambiente',.35,true)}
+function reelStop(){if(reel){try{reel.stop()}catch(e){}reel=null}}
+const click=()=>sfx('clique',.5);
+function setMute(m){muted=m;if(master)master.gain.value=m?0:1;$('mute').setAttribute('aria-pressed',String(m));$('mute').textContent=m?'Mudo':'Som';try{localStorage.setItem('pesca-mudo',m?'1':'0')}catch(e){}}
+setMute(muted);
+$('mute').addEventListener('click',()=>{audioInit();setMute(!muted)});
+
+$('classes').addEventListener('click',e=>{const b=e.target.closest('.cls');if(!b)return;audioInit();click();cls=CLASSES[+b.dataset.i];renderMenu()});
+$('mHow').addEventListener('click',()=>{audioInit();click();const h=$('how');h.hidden=!h.hidden;$('mHow').setAttribute('aria-expanded',String(!h.hidden))});
+$('toMenu').addEventListener('click',()=>{click();$('end').hidden=true;G.state='menu';G.lure=null;G.ripples=[];renderMenu();$('menu').hidden=false;$('menu').scrollTop=0});
 $('copy').addEventListener('click',()=>{const b=$('copy');
   const sel=()=>{const r=document.createRange();r.selectNodeContents($('eCode'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Código selecionado'};
   try{navigator.clipboard.writeText(cls.cupom).then(()=>{b.textContent='Copiado!'},sel)}catch(e){sel()}});
@@ -218,12 +237,12 @@ addEventListener('keyup',e=>{if(e.key===' '&&armed)cast()});
 const btn=$('cast');
 btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);arm()});
 btn.addEventListener('pointerup',()=>{if(armed)cast()});
-btn.addEventListener('pointercancel',()=>{armed=false;btn.classList.remove('on')});
+btn.addEventListener('pointercancel',()=>{armed=false;btn.classList.remove('on');reelStop()});
 // Força: enquanto o botão fica pressionado, a barra sobe e desce.
 // A força no momento do arremesso define a distância (até MAX metros).
 const MAX=25,SWEEP=1.1;let armT=0;
 function power(){if(!armed)return 0;const x=(now-armT)/SWEEP%2;return x<1?x:2-x}
-function arm(){if(G.state!=='play')return;armed=true;armT=now;btn.classList.add('on');
+function arm(){if(G.state!=='play')return;armed=true;armT=now;btn.classList.add('on');reelStop();reel=sfx('carretilha',.55,true);
   hint(mode==='gyro'?'Solte (ou dê o tranco) com a força na faixa amarela':'Solte com a força na faixa amarela')}
 
 function hint(s){const h=$('hint');h.textContent=s;h.hidden=!s}
@@ -234,7 +253,7 @@ function newTarget(){const i=G.casts,a=(yaw0+rand(-30,30))*D,d=rand(8,17);
 function tpos(t){const T=G.target,d=Math.hypot(T.x,T.y),s=Math.sin(t*.7+T.ph)*T.drift;return[T.x+T.y/d*s,T.y-T.x/d*s]}
 
 let now=0;
-function cast(){if(!armed||G.state!=='play')return;const p=power();armed=false;btn.classList.remove('on');hint('');
+function cast(){if(!armed||G.state!=='play')return;const p=power();armed=false;btn.classList.remove('on');hint('');reelStop();sfx('arremesso',.9);
   // mira de ~150 ms atrás, antes do tranco mexer o aparelho
   let h=hist[hist.length-1];for(let i=hist.length-1;i>=0;i--){if(hist[i].t<=now-.15){h=hist[i];break}}
   const a=angles(h.f),s=Math.min(4,shake*.05),j=()=>(rand(-1,1)+rand(-1,1))/2*s;
@@ -246,13 +265,14 @@ function cast(){if(!armed||G.state!=='play')return;const p=power();armed=false;b
 
 function land(t){const L=G.lure;L.land=true;G.ripples.push({x:L.e[0],y:L.e[1],t0:t});
   const tp=tpos(t),r=G.target.r,d=Math.hypot(L.e[0]-tp[0],L.e[1]-tp[1]);
-  let pts=0,title,sub,fish=null;
+  let pts=0,title,sub,fish=null;const won0=G.won;sfx('splash',.8);
   if(d<=r*.35){pts=100;title='Na mosca!'}else if(d<=r*.7){pts=60;title='Boa pescada!'}else if(d<=r){pts=30;title='Pegou!'}
   if(pts){const f=FISH[Math.floor(Math.random()*(pts===100?4:FISH.length))],kg=(f[1]+(f[2]-f[1])*(pts/100)*rand(.6,1)).toFixed(1).replace('.',',');
     fish=f[0]+' '+kg+' kg';G.fish.push(fish);sub='+'+pts+' · '+fish;
     G.hits++;if(!G.won&&G.hits>=cls.acertos){G.won=true;sub+=' · Cupom liberado!'}}
   else{const dl=Math.hypot(L.e[0],L.e[1]),dt=Math.hypot(tp[0],tp[1]),rad=Math.abs(dl-dt),lat=Math.sqrt(Math.max(0,d*d-rad*rad));
     title=rad>lat?(dl<dt?'Faltou força':'Força demais'):'Errou a mira';sub='A isca caiu a '+d.toFixed(1).replace('.',',')+' m do alvo'}
+  if(pts){setTimeout(()=>sfx('fisgou',.9),150);if(G.won&&!won0)setTimeout(()=>sfx('cupom',.9),1100)}else sfx('errou',.7);
   G.score+=pts;G.casts++;hud();toast(title,sub,!!fish);G.state='result';G.next=t+2}
 
 function toast(a,b,f){$('tTitle').textContent=a;$('tSub').textContent=b;$('tFish').toggleAttribute('hidden',!f);$('toast').hidden=false;toastT=now+1.8}
@@ -272,13 +292,14 @@ function finish(){G.state='over';$('hud').hidden=$('cast').hidden=$('power').hid
 
 function begin(){G.casts=0;G.score=0;G.fish=[];G.hits=0;G.won=false;G.ripples=[];G.lure=null;$('menu').hidden=$('end').hidden=true;$('hud').hidden=$('cast').hidden=$('power').hidden=false;
   if(mode==='gyro'){yaw0=angles(fwd()).yaw}else{vy=0;vp=-16;yaw0=0}
-  newTarget();G.state='play';hud();
+  newTarget();G.state='play';hud();ambience();
   hint(cls.nome+' '+cls.desconto+' OFF: acerte o alvo! '+(mode==='gyro'?'Mova o celular até a mira ficar sobre ele.':'Arraste para mirar.'))}
 
 async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
   vid.srcObject=s;await vid.play();vid.style.display='block';cam=true}catch(e){cam=false}}
 
 $('play').addEventListener('click',async()=>{
+  audioInit();click();
   const asks=[];
   for(const E of[window.DeviceMotionEvent,window.DeviceOrientationEvent])if(E&&typeof E.requestPermission==='function')asks.push(E.requestPermission().catch(()=>'denied'));
   if($('useCam').checked&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)asks.push(startCam());
@@ -286,7 +307,7 @@ $('play').addEventListener('click',async()=>{
   mode=gotSensor?'gyro':'touch';cv.style.cursor=mode==='touch'?'grab':'default';
   if(mode==='gyro'){Rt=mat(...sens);R=Rt.slice()}
   begin()});
-$('again').addEventListener('click',begin);
+$('again').addEventListener('click',()=>{audioInit();click();begin()});
 $('center').addEventListener('click',()=>{if(G.state!=='play')return;yaw0=angles(fwd()).yaw;newTarget()});
 
 // ---------- desenho ----------
@@ -376,6 +397,7 @@ function frame(ts){now=ts/1000;const t=now,raw=t-(last||t),dt=Math.min(.05,raw);
     $('pFill').style.height=(G.state==='play'?power():0)*100+'%'}
   cx.clearRect(0,0,W,H);
   scene(t,angles(f).yaw);ripples(t);drawTarget(t);
+  if(reel)reel.playbackRate.value=.8+power()*.7;
   const lp=lure(t);
   if(G.state!=='menu'&&G.state!=='over'){rod(t,lp);crosshair();offscreen(t)}
   if(G.state==='result'&&t>G.next)nextCast();
